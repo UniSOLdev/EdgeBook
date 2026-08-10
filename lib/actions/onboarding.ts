@@ -31,16 +31,14 @@ export async function completeOnboardingAction(formData: FormData) {
   const d = parsed.data;
   const now = new Date().toISOString();
 
-  const { error: profileError } = await supabase
-    .from("profiles")
-    .upsert({
-      id: user.id,
-      email: user.email,
-      display_name: d.displayName,
-      experience_level: d.experienceLevel,
-      disclosure_accepted_at: now,
-      onboarding_completed_at: now,
-    });
+  const { error: profileError } = await supabase.from("profiles").upsert({
+    id: user.id,
+    email: user.email,
+    display_name: d.displayName,
+    experience_level: d.experienceLevel,
+    disclosure_accepted_at: now,
+    onboarding_completed_at: now,
+  });
 
   if (profileError) {
     logger.error("onboarding profile failed", { message: profileError.message });
@@ -62,18 +60,40 @@ export async function completeOnboardingAction(formData: FormData) {
   }
 
   const balance = Number(d.accountBalance);
-  const { error: acctError } = await supabase.from("trading_accounts").insert({
-    user_id: user.id,
-    name: "Primary",
-    currency: d.preferredCurrency,
-    balance,
-    available_balance: balance,
-    is_default: true,
-  });
+  const { data: existing } = await supabase
+    .from("trading_accounts")
+    .select("id")
+    .eq("user_id", user.id)
+    .eq("is_default", true)
+    .maybeSingle();
 
-  if (acctError) {
-    logger.error("onboarding account failed", { message: acctError.message });
-    return { error: "Unable to create trading account." };
+  if (existing?.id) {
+    const { error: acctError } = await supabase
+      .from("trading_accounts")
+      .update({
+        currency: d.preferredCurrency,
+        balance,
+        available_balance: balance,
+      })
+      .eq("id", existing.id)
+      .eq("user_id", user.id);
+    if (acctError) {
+      logger.error("onboarding account update failed", { message: acctError.message });
+      return { error: "Unable to update trading account." };
+    }
+  } else {
+    const { error: acctError } = await supabase.from("trading_accounts").insert({
+      user_id: user.id,
+      name: "Primary",
+      currency: d.preferredCurrency,
+      balance,
+      available_balance: balance,
+      is_default: true,
+    });
+    if (acctError) {
+      logger.error("onboarding account failed", { message: acctError.message });
+      return { error: "Unable to create trading account." };
+    }
   }
 
   await supabase.from("audit_events").insert({

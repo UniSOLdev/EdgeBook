@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BrandMark } from "@/components/brand";
+import { signOutAction } from "@/lib/actions/auth";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard" },
-  { href: "/plan", label: "Plan Trade" },
+  { href: "/plan", label: "Plan" },
   { href: "/strategies", label: "Strategies" },
   { href: "/bots", label: "Bots" },
   { href: "/journal", label: "Journal" },
@@ -25,10 +26,10 @@ export function AppShell({
   const pathname = usePathname();
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-6xl flex-col md:flex-row">
-      <aside className="hidden w-56 shrink-0 flex-col gap-6 border-r border-ink/8 p-5 md:flex">
+    <div className="mx-auto flex min-h-dvh max-w-[1400px] flex-col lg:flex-row">
+      <aside className="hidden w-60 shrink-0 flex-col gap-6 border-r border-[var(--eb-border)] bg-[rgba(7,11,16,0.55)] p-5 lg:flex">
         <BrandMark />
-        <nav className="flex flex-col gap-1">
+        <nav className="flex flex-col gap-0.5">
           {NAV.map((item) => {
             const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
@@ -36,7 +37,9 @@ export function AppShell({
                 key={item.href}
                 href={item.href}
                 className={`rounded-md px-3 py-2 text-sm font-medium transition ${
-                  active ? "bg-sea text-foam" : "text-slate hover:bg-mist"
+                  active
+                    ? "bg-sea/15 text-sea shadow-[inset_3px_0_0_0_var(--eb-sea)]"
+                    : "text-slate hover:bg-mist hover:text-ink"
                 }`}
               >
                 {item.label}
@@ -44,28 +47,39 @@ export function AppShell({
             );
           })}
         </nav>
-        <p className="mt-auto text-xs text-slate">{email}</p>
+        <div className="mt-auto space-y-3 border-t border-[var(--eb-border)] pt-4">
+          <p className="truncate text-xs text-slate">{email}</p>
+          <form action={signOutAction}>
+            <button type="submit" className="eb-btn-ghost w-full text-xs">
+              Sign out
+            </button>
+          </form>
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-ink/8 px-4 py-3 md:hidden">
+        <header className="flex items-center justify-between border-b border-[var(--eb-border)] px-4 py-3 lg:hidden">
           <BrandMark />
-          <span className="text-xs text-slate">Education · Manual V1</span>
+          <form action={signOutAction}>
+            <button type="submit" className="text-xs font-semibold text-slate">
+              Sign out
+            </button>
+          </form>
         </header>
-        <main className="flex-1 px-4 py-5 pb-24 md:px-8 md:pb-8">{children}</main>
-        <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-ink/10 bg-foam/95 pb-safe backdrop-blur md:hidden">
-          <ul className="mx-auto grid max-w-lg grid-cols-4 gap-0.5 px-1 py-2 text-[10px] sm:grid-cols-8">
+        <main className="flex-1 px-3 py-4 pb-24 sm:px-5 md:px-6 md:py-6 lg:pb-8">{children}</main>
+        <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--eb-border)] bg-[rgba(7,11,16,0.92)] pb-safe backdrop-blur-md lg:hidden">
+          <ul className="mx-auto grid max-w-2xl grid-cols-4 gap-0.5 px-1 py-2 text-[10px] sm:grid-cols-8">
             {NAV.map((item) => {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    className={`flex flex-col items-center rounded-md px-1 py-1 font-semibold ${
+                    className={`flex flex-col items-center rounded-md px-1 py-1.5 font-semibold ${
                       active ? "text-sea" : "text-slate"
                     }`}
                   >
-                    <span className="truncate">{item.label.split(" ")[0]}</span>
+                    <span className="truncate">{item.label}</span>
                   </Link>
                 </li>
               );

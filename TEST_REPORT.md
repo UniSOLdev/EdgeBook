@@ -9,44 +9,51 @@
 |-------|--------|
 | `npm test` (Vitest) | Pass — 52 tests / 6 files |
 | `npm run typecheck` | Pass |
-| `npm run lint` | Pass (warnings only for unused args where applicable) |
-| `npm run build` | Pass — Next.js 15; routes include `/strategies`, `/bots` |
+| `npm run lint` | Pass |
+| `npm run build` | Pass — includes `/dashboard`, auth, `/forgot-password`, `/reset-password`, strategies/bots |
 
-## Automated coverage
+## Auth / onboarding (this polish pass)
 
-### Risk / decision / analytics (V1, retained)
+Implemented and wired:
 
-- Decimal-safe sizing including $400 / 1% / $10 stop → **0.4 ETH**, notional **748**
-- Decision blocks without stop, hard max risk, daily loss
-- Analytics win rate / PF / drawdown / rule-following
+- Signup with email-confirm path (`needsConfirmation` messaging)
+- Duplicate-account messaging (empty identities / already registered)
+- Sign-in → onboarding redirect when incomplete
+- Auth callback exchanges code, routes to onboarding or dashboard / reset-password
+- Password reset request + update password pages
+- Middleware protects strategies/bots + auth-page bounce when already signed in
+- Multi-step onboarding (equity, currency, risk, leverage, daily loss, experience, disclosure)
+- Account upsert on re-onboarding
 
-### Strategy engine (`lib/strategy/engine.test.ts`)
+## Dashboard command center
 
-- Touch does **not** enter
-- Support reclaim long → SIGNAL_READY
-- Support breakdown / resistance rejection / breakout paths
-- Break without retest does not signal
-- No lookahead in replay
-- Kill switch blocks pipeline entries
-- DRY_RUN → `signal_only`; PAPER → `order_placed`
-- BloFin production host rejected; signing shape stable
+- KPI strip, active setups, bot health, recent trades, performance snapshot, edge insights
+- Dark institutional shell; green/red only for P&L / side semantics
+- Soft-fails when automation tables not yet migrated
 
-### Validation / RLS
+## Automated coverage (retained)
 
-- LIVE execution mode rejected (Zod + assert)
-- Automation migration enables RLS; no LIVE in CHECK; provider locked to `blofin_demo`
+- Risk / decision / analytics / strategy engine / LIVE rejection / RLS assumptions
 
-## Manual verification remaining
+## Deploy verification
 
-1. Apply automation migration to EdgeBook Supabase if MCP timed out
-2. Create ETH-USDT strategy in UI; run `npm run worker:strategy`
-3. Confirm DRY_RUN / PAPER / BLOFIN_DEMO paths end-to-end with demo keys
-4. Confirm kill switch blocks new orders
-5. Confirm no production BloFin URL can be configured
+- Vercel project: `edge-book` (`prj_eGBq253wOgq2WGAFfHCvmihctqyU`)
+- Preview branch alias: `edge-book-git-cursor-edgebook-strate-2811e3-unisoldevs-projects.vercel.app`
+- Production domain: `edge-book-three.vercel.app` (may lag until production promote)
+- Deployment Protection may require share/SSO bypass for agent fetches
+
+### Manual owner checks on preview
+
+1. Sign up → confirm email (if enabled) → onboarding → dashboard
+2. Sign out → protected `/dashboard` redirects to sign-in
+3. Failed login shows safe error
+4. Duplicate signup messaging
+5. Forgot password → email → `/reset-password`
+6. Dashboard panels render without casino styling
 
 ## Known limitations
 
-- Worker uses REST polling (not persistent WS) for reliability on simple hosts
-- Vercel serverless cannot host the long-running worker
-- BloFin credentials are env-based (single-owner DEV), not encrypted multi-tenant vault
-- Indicator filters (RSI/MA/VWAP) are schema-ready as OFF by default; not mandatory for V1 correctness
+- Automation schema must be applied on EdgeBook Supabase if not already
+- Worker still required for live strategy state (`npm run worker:strategy`)
+- BloFin DEMO credentials env-only (single-owner DEV)
+- Full dual-user RLS runtime probe still manual

@@ -21,9 +21,10 @@ export default async function OnboardingPage() {
   return (
     <div className="mx-auto max-w-xl px-4 py-10">
       <BrandMark />
-      <h1 className="mt-6 font-display text-3xl font-semibold text-ink">Set your risk baseline</h1>
+      <h1 className="mt-6 font-display text-3xl font-semibold text-ink">Set your desk baseline</h1>
       <p className="mt-2 text-sm text-slate">
-        Defaults: 1% risk per trade, 2% hard maximum. Editable, and explained — never a promise of returns.
+        Equity, currency, risk defaults, and educational acknowledgement. Defaults: 1% risk, 2% hard max —
+        editable, explained, never a promise of returns.
       </p>
       <div className="mt-6">
         <OnboardingForm />
