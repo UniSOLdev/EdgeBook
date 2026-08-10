@@ -7,6 +7,8 @@ import { BrandMark } from "@/components/brand";
 const NAV = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/plan", label: "Plan Trade" },
+  { href: "/strategies", label: "Strategies" },
+  { href: "/bots", label: "Bots" },
   { href: "/journal", label: "Journal" },
   { href: "/analytics", label: "Analytics" },
   { href: "/learn", label: "Learn" },
@@ -52,7 +54,7 @@ export function AppShell({
         </header>
         <main className="flex-1 px-4 py-5 pb-24 md:px-8 md:pb-8">{children}</main>
         <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-ink/10 bg-foam/95 pb-safe backdrop-blur md:hidden">
-          <ul className="mx-auto grid max-w-lg grid-cols-6 gap-0.5 px-1 py-2 text-[10px]">
+          <ul className="mx-auto grid max-w-lg grid-cols-4 gap-0.5 px-1 py-2 text-[10px] sm:grid-cols-8">
             {NAV.map((item) => {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (

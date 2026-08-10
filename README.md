@@ -2,8 +2,8 @@
 
 **Plan the trade. Know the risk. Learn from every move.**
 
-EdgeBook is a trading education, planning, risk-management, journaling, and (future) paper-execution platform.  
-V1 is **manual only** — no live brokerage, no order placement, no profit guarantees.
+EdgeBook is a trading education, planning, risk-management, journaling, and strategy-automation platform.  
+Automation supports **DRY_RUN**, **PAPER**, and **BloFin DEMO only** — never live-money execution.
 
 This repository is an isolated product. It does **not** modify LINKR, PBPP, or any sibling UniSOLdev apps.
 
@@ -15,17 +15,15 @@ This repository is an isolated product. It does **not** modify LINKR, PBPP, or a
 - Zod validation
 - `decimal.js` for risk math
 - Vitest
+- Local strategy worker (`tsx` + optional BloFin DEMO credentials)
 
 ## Planning docs
 
-1. `EDGEBOOK_ARCHITECTURE.md`
-2. `EDGEBOOK_REUSE_PLAN.md` (includes LINKR GitHub unavailability)
-3. `EDGEBOOK_DATABASE_PLAN.md`
-4. `EDGEBOOK_IMPLEMENTATION_PLAN.md`
-5. `EDGEBOOK_RISK_MATH_SPEC.md`
-6. `EDGEBOOK_SECURITY_PLAN.md`
+**V1:** `EDGEBOOK_ARCHITECTURE.md`, `EDGEBOOK_REUSE_PLAN.md`, `EDGEBOOK_DATABASE_PLAN.md`, `EDGEBOOK_RISK_MATH_SPEC.md`, `EDGEBOOK_SECURITY_PLAN.md`
 
-Also: `SECURITY_REVIEW.md`, `TEST_REPORT.md`, `FUTURE_PAPER_TRADING_PLAN.md`.
+**Automation:** `EDGEBOOK_AUTOMATION_ARCHITECTURE.md`, `EDGEBOOK_STRATEGY_ENGINE_SPEC.md`, `BLOFIN_DEMO_INTEGRATION_PLAN.md`, `EDGEBOOK_AUTOMATION_SECURITY.md`, `EDGEBOOK_AUTOMATION_TEST_PLAN.md`
+
+Also: `EDGEBOOK_IMPLEMENTATION_PLAN.md`, `SECURITY_REVIEW.md`, `TEST_REPORT.md`, `FUTURE_PAPER_TRADING_PLAN.md`.
 
 ## Local setup
 
@@ -36,53 +34,61 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Scripts:
-
 | Command | Purpose |
 |---------|---------|
 | `npm run dev` | Local app |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | Vitest (risk, decision, analytics, RLS assumptions) |
+| `npm test` | Vitest |
 | `npm run build` | Production build |
+| `npm run worker:strategy` | Long-running strategy monitor (required for live state transitions) |
 
 ## Supabase setup (EdgeBook only)
 
-1. Create a **new** Supabase project named `EdgeBook` (already provisioned for this effort: ref `xpwwxzqcpsytdwhfzspv`).
-2. **Do not** use or migrate against LINKR (`quyjxnnvfkilukwmdrcd`).
-3. Apply migrations from `supabase/migrations/` via Supabase SQL editor, CLI, or MCP `apply_migration` targeting the EdgeBook project only.
-4. Enable Email auth in Supabase Auth settings.
-5. Set site URL / redirect URLs to your local or Vercel URL (`/auth/callback`).
-6. Confirm Storage bucket `trade-screenshots` is **private**.
+1. Project **EdgeBook** ref `xpwwxzqcpsytdwhfzspv` (never LINKR `quyjxnnvfkilukwmdrcd`).
+2. Apply migrations in `supabase/migrations/` (V1 + `20260810220000_edgebook_automation_schema.sql`).
+3. Enable Email auth; set redirect URLs to `/auth/callback`.
+4. Confirm Storage bucket `trade-screenshots` is **private**.
 
-Seed notes: `supabase/seed.sql` (no LINKR data).
+## Strategy automation (quick start)
 
-## Vercel deployment (new project)
+### DRY_RUN (recommended first)
 
-1. In Vercel, **Import** `UniSOLdev/EdgeBook` as a **new** project named `edgebook` (do not reuse the `linkr` project).
-2. Framework: Next.js (auto-detect).
-3. Environment variables (EdgeBook project only):
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` (or publishable key)
-   - `SUPABASE_SERVICE_ROLE_KEY` (server-only; optional for V1 user-scoped flows)
-   - `NEXT_PUBLIC_SITE_URL` = your Vercel URL
-4. Deploy preview, then production after manual verification.
+1. Sign in → **Strategies** → **New strategy**
+2. Symbol `ETH-USDT`, timeframe `3m` or `5m`
+3. Support `1868`, Resistance `1880`, direction BOTH, execution **DRY_RUN**, risk 1%
+4. Enable strategy
+5. Set `STRATEGY_USER_ID` to your user UUID in `.env.local`
+6. Run `npm run worker:strategy`
+7. Watch **Bots** for state transitions; signals appear without orders
 
-## Product surface (V1)
+### PAPER
 
-- Auth + onboarding (balance, currency, 1% / 2% risk defaults, leverage, daily loss, disclosure)
-- Trade planner with decimal-safe risk metrics + decision engine
-- Journal with plan snapshots + audit events
-- Analytics with small-sample caveats
-- Learn topics (education ≠ advice)
-- Private screenshot upload + manual confirmation
+Same as DRY_RUN but execution mode **PAPER**. Worker simulates fills inside EdgeBook and journals them.
+
+### BLOFIN_DEMO
+
+1. Create BloFin **demo** API keys (trade permission only; no withdrawal)
+2. Set server-only env:
+   - `BLOFIN_DEMO_BASE_URL=https://demo-trading-openapi.blofin.com`
+   - `BLOFIN_DEMO_API_KEY`
+   - `BLOFIN_DEMO_API_SECRET`
+   - `BLOFIN_DEMO_API_PASSPHRASE`
+3. Strategy execution mode **BLOFIN_DEMO**
+4. Run worker; confirm demo orders + SL/TP on BloFin demo + EdgeBook journal
+
+Production host `openapi.blofin.com` is **rejected in code**.
+
+### Kill switch
+
+**Bots** page: Active / Pause / Emergency stop. Emergency stop blocks new entries and new orders; logs are preserved.
+
+## Background execution note
+
+Vercel serverless cannot hold persistent WebSockets. Use `npm run worker:strategy` locally or on a durable host (VM/container). The Next.js app is the control plane + journal UI.
 
 ## Isolation rules
 
-- No LINKR branding, CRM, workplace, customer data, or secrets
-- No writes to LINKR/PBPP Supabase or Vercel projects
-- No broker API credentials in V1
-
-## License / disclaimer
-
-Educational software. Not investment advice. Markets involve risk of loss.
+- Never point env vars at LINKR Supabase
+- Never commit real secrets
+- Never add LIVE trading modes

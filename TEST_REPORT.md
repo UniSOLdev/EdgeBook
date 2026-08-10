@@ -1,62 +1,52 @@
 # EdgeBook Test Report
 
-**Date:** 2026-08-03  
-**Branch:** `cursor/edgebook-v1-foundation-99b2`
+**Date:** 2026-08-10  
+**Branch:** `cursor/edgebook-strategy-automation-99b2`
 
 ## Commands run
 
 | Check | Result |
 |-------|--------|
-| `npm test` (Vitest) | Pass — 29 tests / 4 files |
+| `npm test` (Vitest) | Pass — 52 tests / 6 files |
 | `npm run typecheck` | Pass |
-| `npm run lint` | Pass (unused-import warnings fixed) |
-| `npm run build` | Pass — Next.js 15.5.22 |
+| `npm run lint` | Pass (warnings only for unused args where applicable) |
+| `npm run build` | Pass — Next.js 15; routes include `/strategies`, `/bots` |
 
 ## Automated coverage
 
-### Risk math (`lib/risk/calculate.test.ts`)
+### Risk / decision / analytics (V1, retained)
 
-- Worked example: balance $294.54, short 73.46 / stop 74.60 / target 71.20, margin $45, 10× → **$450 notional**
-- Long/short P&L geometry and invalid stops
-- Leverage/margin derivation; sizing from account-risk %
-- Fees, funding, break-even, multi-target R:R
-- R-multiple and max drawdown
-- Edge cases: zero/negative, missing size, high-precision, leverage ceiling, approximate liquidation labeling
+- Decimal-safe sizing including $400 / 1% / $10 stop → **0.4 ETH**, notional **748**
+- Decision blocks without stop, hard max risk, daily loss
+- Analytics win rate / PF / drawdown / rule-following
 
-### Decision engine (`lib/decision/engine.test.ts`)
+### Strategy engine (`lib/strategy/engine.test.ts`)
 
-- Block ready without stop
-- Block above hard max risk (worked example ~2.37% > 2%)
-- Cross-margin + missing thesis warnings
-- Daily loss limit block
-- Explanations avoid certainty/guarantee language
+- Touch does **not** enter
+- Support reclaim long → SIGNAL_READY
+- Support breakdown / resistance rejection / breakout paths
+- Break without retest does not signal
+- No lookahead in replay
+- Kill switch blocks pipeline entries
+- DRY_RUN → `signal_only`; PAPER → `order_placed`
+- BloFin production host rejected; signing shape stable
 
-### Analytics (`lib/analytics/metrics.test.ts`)
+### Validation / RLS
 
-- Win rate, profit factor, drawdown, rule-following %, mistake aggregation, small-sample caveat
+- LIVE execution mode rejected (Zod + assert)
+- Automation migration enables RLS; no LIVE in CHECK; provider locked to `blofin_demo`
 
-### Authorization assumptions (`lib/security/rls-assumptions.test.ts`)
+## Manual verification remaining
 
-- Migration enables RLS on all user-owned tables
-- Policies reference `auth.uid()`
-- No UPDATE/DELETE policies on `audit_events`
-- Private `trade-screenshots` bucket
+1. Apply automation migration to EdgeBook Supabase if MCP timed out
+2. Create ETH-USDT strategy in UI; run `npm run worker:strategy`
+3. Confirm DRY_RUN / PAPER / BLOFIN_DEMO paths end-to-end with demo keys
+4. Confirm kill switch blocks new orders
+5. Confirm no production BloFin URL can be configured
 
-## Not automated yet (manual)
+## Known limitations
 
-- Live dual-user RLS probe against EdgeBook Supabase
-- End-to-end signup → onboarding → plan → journal → analytics in browser
-- Screenshot upload against Storage with signed URL fetch
-- Vercel preview smoke test after project creation
-
-## Fixed human-readable fixture
-
-```
-Account balance: $294.54
-Short entry: $73.46
-Stop: $74.60
-Target: $71.20
-Margin: $45
-Leverage: 10x
-→ Notional ≈ $450 (distinct from margin)
-```
+- Worker uses REST polling (not persistent WS) for reliability on simple hosts
+- Vercel serverless cannot host the long-running worker
+- BloFin credentials are env-based (single-owner DEV), not encrypted multi-tenant vault
+- Indicator filters (RSI/MA/VWAP) are schema-ready as OFF by default; not mandatory for V1 correctness

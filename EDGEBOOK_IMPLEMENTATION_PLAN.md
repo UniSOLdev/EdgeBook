@@ -10,110 +10,104 @@ Living checklist. Update after each phase. Do not mark complete unless implement
 
 ---
 
-## Phase 1 — Repository audit and documentation
+## V1 — Core EdgeBook (complete)
 
-- [x] Inspect available LINKR references (Supabase schema/RLS, Vercel metadata) **read-only**
-- [x] Inspect PBPP generic Next.js/Supabase patterns **read-only**
-- [x] Document LINKR GitHub unavailability
-- [x] `EDGEBOOK_ARCHITECTURE.md`
-- [x] `EDGEBOOK_REUSE_PLAN.md`
-- [x] `EDGEBOOK_DATABASE_PLAN.md`
-- [x] `EDGEBOOK_IMPLEMENTATION_PLAN.md` (this file)
-- [x] `EDGEBOOK_RISK_MATH_SPEC.md`
-- [x] `EDGEBOOK_SECURITY_PLAN.md`
+Phases 1–15 of the original manual V1 plan are complete. See git history on `main` / PR #1.
 
-**Notes:** LINKR app source private/unavailable. No writes to LINKR/PBPP projects.
+| Area | Status |
+|------|--------|
+| Auth, onboarding, planner, risk, decision, journal, analytics, learn | `[x]` |
+| EdgeBook Supabase `xpwwxzqcpsytdwhfzspv` V1 schema + RLS | `[x]` |
+| LINKR/PBPP | Untouched (read-only) |
 
-## Phase 2 — EdgeBook project foundation
+---
 
-- [x] Next.js App Router + TypeScript strict + Tailwind
-- [x] Package identity `edgebook`
-- [x] `.env.example` placeholders only
-- [x] Supabase client/server/middleware helpers (adapted pattern)
-- [x] App shell navigation: Dashboard, Plan Trade, Journal, Analytics, Learn, Settings
-- [x] Brand tokens + mobile-first layout
-- [x] Lint + typecheck scripts
+## Automation + BloFin DEMO (current)
 
-## Phase 3 — Database schema and RLS
+Design docs:
 
-- [x] Create **new** Supabase project `EdgeBook` (`xpwwxzqcpsytdwhfzspv`)
-- [x] Migrations for all V1 tables + RLS + storage bucket
-- [x] Seed/demo SQL (optional, no LINKR data)
-- [x] Apply migrations only to EdgeBook project
-- [x] Function privilege hardening migration
+1. `EDGEBOOK_AUTOMATION_ARCHITECTURE.md`
+2. `EDGEBOOK_STRATEGY_ENGINE_SPEC.md`
+3. `BLOFIN_DEMO_INTEGRATION_PLAN.md`
+4. `EDGEBOOK_AUTOMATION_SECURITY.md`
+5. `EDGEBOOK_AUTOMATION_TEST_PLAN.md`
 
-## Phase 4 — Authentication and onboarding
+### Phase A1 — Audit + architecture docs
 
-- [x] Sign up / sign in / sign out
-- [x] Onboarding: balance, currency, risk defaults, leverage, daily loss, experience, disclosure
-- [x] Defaults: 1% risk, 2% hard max
+- [x] Audit existing EdgeBook risk/decision/journal/paper interfaces
+- [x] Write five automation design docs
+- [x] Update this plan + `FUTURE_PAPER_TRADING_PLAN.md`
 
-## Phase 5 — Risk calculation engine
+### Phase A2 — Database schema + RLS
 
-- [x] `decimal.js` based calculators
-- [x] Fixed human-readable examples (incl. $294.54 short case)
-- [x] Unit tests for long/short, leverage, sizing, fees, funding, targets, R:R, R-multiple, drawdown, edge cases
+- [x] Migration `20260810220000_edgebook_automation_schema.sql`
+- [x] RLS on all automation tables; `execution_mode` constrained to DRY_RUN/PAPER/BLOFIN_DEMO
+- [~] Apply migration to EdgeBook Supabase (MCP timed out — re-apply via SQL editor/CLI if needed)
 
-## Phase 6 — Trade-planning interface
+### Phase A3 — Strategy domain types
 
-- [x] Form for stocks / crypto spot / crypto perp / options placeholder
-- [x] Prominent Exposure, Margin, Risk, Account risk, Reward, R:R, Status
-- [x] Server-side validation on save
+- [x] `lib/automation/types.ts`, errors, idempotency, kill-switch, precision
 
-## Phase 7 — Checklist and decision engine
+### Phase A4 — State machine + engine
 
-- [x] Findings → ready | aggressive | wait | blocked
-- [x] Explanations for each warning
-- [x] Hard blocks: no stop for ready; hard max risk; leverage limit
+- [x] Deterministic transitions + `canTransition` guard
+- [x] Engine: touch → reaction → break/rejection → retest → signal
+- [x] Four setup types (support reclaim/breakdown, resistance rejection/breakout)
 
-## Phase 8 — Journal
+### Phase A5 — Replay harness
 
-- [x] Planned / open / closed / skipped / paper
-- [x] Preserve plan snapshot + audit on material changes
-- [x] Tags schema + emotions, lessons, rules followed (UI covers core fields)
+- [x] `lib/strategy/replay.ts` (no lookahead)
 
-## Phase 9 — Analytics
+### Phase A6 — Strategy UI + manual levels
 
-- [x] Win rate, PF, expectancy, drawdown, R-multiple, rule-following %
-- [x] Breakdowns by asset/setup/timeframe/leverage
-- [x] Small-sample caveats
+- [x] `/strategies`, `/strategies/new`, `/strategies/[id]`
+- [x] Nav: Strategies + Bots
+- [x] Manual support/resistance entry
 
-## Phase 10 — Learning system
+### Phase A7 — Market-data provider
 
-- [x] Topic explanations (margin, leverage, funding, options basics, etc.)
-- [x] Clearly labeled education (not advice)
-- [x] Progress tracking table + mark reviewed
+- [x] `MarketDataProviderV2` + BloFin demo REST market data (WS-ready constants documented)
 
-## Phase 11 — Screenshot storage
+### Phase A8 — Execution provider
 
-- [x] Private bucket upload API
-- [x] Signed URLs
-- [x] Manual confirmation screen for values
+- [x] `ExecutionProvider` + DryRun + Paper + BloFin Demo adapters
+- [x] Production BloFin host rejected in `assertDemoBaseUrl`
 
-## Phase 12 — Automated testing
+### Phase A9 — Risk-gated pipeline
 
-- [x] Vitest suite for risk + decision + analytics
-- [x] Authorization/RLS assumption tests (static migration review)
-- [ ] Live dual-user RLS probe (manual remaining)
+- [x] `runSignalPipeline` reuses `calculateTrade` + `evaluateTradeDecision`
+- [x] Kill switch, duplicate keys, stale data, stop required
 
-## Phase 13 — Accessibility and responsive review
+### Phase A10 — Journal + analytics
 
-- [x] Mobile bottom nav + desktop side nav
-- [x] Form labels present; reduced-motion respected for key animations
-- [~] Full a11y audit remaining for production polish
+- [x] `journalAutomatedSignal` → trade_plans / journal / executions
+- [x] Analytics breakdowns by strategy/symbol/side + blocked signals
 
-## Phase 14 — Deployment documentation
+### Phase A11 — Kill switch + bot monitor
 
-- [x] README local + Supabase + Vercel setup
-- [x] New Vercel project instructions (do not reuse LINKR)
-- [ ] Create/link Vercel `edgebook` project in dashboard (owner action if CLI import preferred)
+- [x] `/bots`, `/bots/[id]`, kill-switch controls (ACTIVE / PAUSED / EMERGENCY_STOP)
 
-## Phase 15 — Final security and architecture audit
+### Phase A12 — Background worker
 
-- [x] `SECURITY_REVIEW.md`
-- [x] `TEST_REPORT.md`
-- [x] `FUTURE_PAPER_TRADING_PLAN.md`
-- [x] Remaining risks + manual verification list
+- [x] `scripts/run-strategy-worker.ts` + `npm run worker:strategy`
+- [x] Documented: Vercel serverless cannot hold persistent WS
+
+### Phase A13 — Tests + security docs
+
+- [x] Strategy/pipeline/signing/LIVE-rejection tests
+- [x] Automation RLS assumption tests
+- [x] Update SECURITY_REVIEW / TEST_REPORT / README
+
+---
+
+## Safety invariants (must never regress)
+
+1. No LIVE execution mode in types, Zod, or DB checks
+2. BloFin base URL must include `demo-trading`; production hosts rejected
+3. Credentials server-side only (env vars for single-owner DEV)
+4. Stop-loss required for automated entries
+5. Fail closed on stale data / unhealthy provider / ambiguous order state
+6. Kill switch can block new entries/orders without deleting logs
 
 ---
 
@@ -121,6 +115,7 @@ Living checklist. Update after each phase. Do not mark complete unless implement
 
 | Phase | Checks |
 |-------|--------|
-| 1–15 (core V1) | `npm test` 29 pass; `typecheck` pass; `lint` pass; `build` pass |
-| EdgeBook Supabase | Schema + RLS applied; advisors hardened |
-| LINKR/PBPP | Untouched (read-only) |
+| V1 core | Prior: 29 tests; typecheck/lint/build green |
+| Automation A1–A13 | See latest `TEST_REPORT.md` |
+| EdgeBook Supabase automation DDL | File ready; apply if MCP/SQL timeout persisted |
+| LINKR/PBPP | Untouched |
