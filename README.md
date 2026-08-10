@@ -83,8 +83,18 @@ Production `openapi.blofin.com` is **rejected in code**.
 
 ## Vercel
 
-Project name: `edge-book` (do not reuse `linkr`).  
-Set EdgeBook Supabase env vars + `NEXT_PUBLIC_SITE_URL`.
+Project name: `edge-book` (do not reuse `linkr`).
+
+Required env (EdgeBook Supabase `xpwwxzqcpsytdwhfzspv` only):
+
+```
+NEXT_PUBLIC_SUPABASE_URL=https://xpwwxzqcpsytdwhfzspv.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<edgebook anon or publishable key>
+NEXT_PUBLIC_SITE_URL=https://edge-book-three.vercel.app
+SUPABASE_SERVICE_ROLE_KEY=<optional server-only>
+```
+
+Without these, marketing/auth pages render but the app shell shows a configuration prompt (auth E2E cannot complete).
 
 ## Isolation rules
 
