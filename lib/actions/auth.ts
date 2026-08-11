@@ -11,10 +11,22 @@ export async function signUpAction(formData: FormData) {
     return { error: "Use a valid email and password (8+ characters)." };
   }
   const supabase = await createClient();
-  const { error } = await supabase.auth.signUp({ email, password });
+  const { data, error } = await supabase.auth.signUp({ email, password });
   if (error) {
     logger.warn("signup failed", { code: error.message });
-    return { error: "Unable to create account." };
+    if (error.message.toLowerCase().includes("rate limit")) {
+      return {
+        error:
+          "Supabase email rate limit reached. Wait about an hour, or turn off “Confirm email” in Supabase Auth settings and try again.",
+      };
+    }
+    return { error: error.message || "Unable to create account." };
+  }
+  if (data.user && !data.session) {
+    return {
+      error:
+        "Account created. Check your inbox for a confirmation link, then sign in. For instant access, disable “Confirm email” in Supabase → Authentication → Email.",
+    };
   }
   redirect("/onboarding");
 }
