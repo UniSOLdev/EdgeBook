@@ -1,0 +1,10 @@
+# EdgeBook local Supabase CLI config placeholder.
+# Link only to the EdgeBook project (xpwwxzqcpsytdwhfzspv), never LINKR.
+
+project_id = "edgebook"
+
+[api]
+enabled = true
+
+[db]
+major_version = 17
