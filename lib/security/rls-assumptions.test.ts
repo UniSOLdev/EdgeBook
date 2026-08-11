@@ -55,3 +55,48 @@ describe("RLS migration assumptions", () => {
     expect(sql).toMatch(/trade-screenshots[\s\S]*?\bfalse\b/);
   });
 });
+
+describe("automation RLS migration assumptions", () => {
+  const sql = readFileSync(
+    join(process.cwd(), "supabase/migrations/20260810220000_edgebook_automation_schema.sql"),
+    "utf8",
+  );
+  const lower = sql.toLowerCase();
+
+  const tables = [
+    "strategies",
+    "strategy_levels",
+    "strategy_runtime_state",
+    "strategy_state_events",
+    "strategy_signals",
+    "automation_orders",
+    "automation_fills",
+    "automation_positions",
+    "automation_risk_events",
+    "provider_health_events",
+    "automation_kill_switch_events",
+    "user_automation_settings",
+  ];
+
+  it("enables RLS on automation tables", () => {
+    for (const t of tables) {
+      expect(lower).toContain(`alter table public.${t} enable row level security`);
+    }
+  });
+
+  it("scopes automation policies to auth.uid()", () => {
+    expect(sql).toContain("auth.uid() = user_id");
+  });
+
+  it("forbids LIVE execution mode at the database layer", () => {
+    expect(sql).toContain("DRY_RUN");
+    expect(sql).toContain("PAPER");
+    expect(sql).toContain("BLOFIN_DEMO");
+    expect(sql).not.toMatch(/execution_mode in \([^)]*'LIVE'/);
+    expect(lower).not.toContain("'live'");
+  });
+
+  it("locks provider to blofin_demo", () => {
+    expect(sql).toContain("provider = 'blofin_demo'");
+  });
+});

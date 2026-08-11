@@ -9,7 +9,7 @@ export default function SignUpPage() {
       <div>
         <h1 className="font-display text-3xl font-semibold text-ink">Create your EdgeBook</h1>
         <p className="mt-1 text-sm text-slate">
-          Educational trade planning and journaling. No live brokerage in V1.
+          Planning, risk, paper & BloFin Demo automation, journaling, and education — not live brokerage.
         </p>
       </div>
       <AuthForm mode="sign-up" next="/onboarding" />

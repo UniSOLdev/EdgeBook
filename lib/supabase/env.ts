@@ -27,3 +27,11 @@ export function hasSupabasePublicEnv() {
     return false;
   }
 }
+
+/** Canonical site URL for auth redirects (local or Vercel). */
+export function getSiteUrl() {
+  const explicit = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "");
+  if (explicit) return explicit;
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
+  return "http://localhost:3000";
+}

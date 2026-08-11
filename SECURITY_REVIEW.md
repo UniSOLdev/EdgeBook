@@ -1,52 +1,51 @@
-# EdgeBook Security Review (V1)
+# EdgeBook Security Review
 
-**Scope:** `UniSOLdev/EdgeBook` application + Supabase project `EdgeBook` (`xpwwxzqcpsytdwhfzspv`)  
-**Out of scope:** LINKR and sibling production systems (read-only references only)
+**Scope:** `UniSOLdev/EdgeBook` + Supabase `EdgeBook` (`xpwwxzqcpsytdwhfzspv`)  
+**Out of scope:** LINKR / PBPP (read-only references only)
 
 ## Isolation
 
 | Check | Status |
 |-------|--------|
 | Separate GitHub repo | Pass |
-| Separate Supabase project | Pass — migrations applied only to EdgeBook |
-| No LINKR env/secrets copied | Pass — `.env.example` placeholders only |
-| No writes to LINKR/PBPP | Pass (enforced by process) |
-| Separate Vercel project required | Documented — create new `edgebook` project; do not reuse `linkr` |
+| Separate Supabase project | Pass |
+| No LINKR env/secrets | Pass |
+| No writes to LINKR/PBPP | Pass |
+| Separate Vercel project | Documented (`edgebook`, not `linkr`) |
 
-## Controls implemented
+## V1 controls (unchanged)
 
-- RLS enabled on all user-owned tables; policies use `auth.uid()`
-- `audit_events`: SELECT + INSERT only (no client UPDATE/DELETE policies)
-- Private Storage bucket `trade-screenshots` with uid-prefixed path policies
-- Signed URLs (10 minutes) for screenshot access
-- Service role module marked `server-only`
-- Zod validation on onboarding, settings, and trade plan writes
-- Decision engine re-evaluated server-side on save
-- DB constraint: `decision_status = ready` requires stop-loss
-- Hard risk / leverage / daily loss blocks in decision engine
-- Safe client error messages; structured server logging
-- Auth middleware for app routes
-- Educational disclosure required before planning
-- No broker credentials accepted
+- RLS on user-owned tables; `auth.uid()` scoping
+- `audit_events` insert/select only for clients
+- Private `trade-screenshots` bucket + signed URLs
+- Zod + server-side decision re-evaluation
+- Ready plans require stop-loss (DB + app)
+- Hard risk / leverage / daily loss blocks
 
-## Advisor follow-ups addressed
+## Automation controls (added)
 
-- Set `search_path` on `set_updated_at` / `handle_new_user`
-- Revoked EXECUTE on `handle_new_user` from `anon` / `authenticated` (trigger-only)
+| Control | Status |
+|---------|--------|
+| Execution modes limited to DRY_RUN / PAPER / BLOFIN_DEMO | Pass (Zod + DB CHECK) |
+| LIVE / production modes rejected | Pass (`assertSafeExecutionMode`, `assertDemoBaseUrl`) |
+| BloFin production host blocked | Pass (`openapi.blofin.com` rejected) |
+| Credentials via server env only | Pass (documented single-owner limitation) |
+| Secrets never logged | Pass (structured logs omit keys/passphrases) |
+| Kill switch ACTIVE / PAUSED / EMERGENCY_STOP | Pass |
+| Fail closed on stale/unhealthy market data | Pass (pipeline) |
+| Stop-loss required for automated entries | Pass |
+| Idempotent signal keys | Pass (`signal_key` unique) |
+| Automation table RLS | Pass (migration policies) |
+| Session identity for strategy mutations | Pass (server actions use `auth.getUser()`) |
+
+## Credential limitation (documented)
+
+Encrypted multi-tenant credential vault is **not** implemented in this phase. BloFin DEMO keys are read from server environment variables for a single-owner development integration. Do not expose them as `NEXT_PUBLIC_*` or store them in normal application tables.
 
 ## Remaining risks & manual verification
 
-1. **Two-user RLS runtime test** — create two auth users; confirm A cannot read B’s `trade_plans` / screenshots via anon client.
-2. **Auth email confirmation settings** — configure Supabase Auth redirects for production domain.
-3. **Service role key** — store only in Vercel server env if used; never expose to client.
-4. **Rate limiting** — V1 relies on basic controls; add Upstash/Vercel WAF for production abuse.
-5. **Vercel project** — must be newly created and linked only to EdgeBook repo.
-6. **Screenshot malware** — MIME/size checks only; no virus scanning in V1.
-7. **Liquidation estimates** — labeled approximate; do not treat as venue-exact.
-8. **Statistical analytics** — small-sample caveats shown; users may still over-interpret.
-9. **Function privileges** — re-run Supabase security advisors after future migrations.
-10. **No live trading** — keep adapters unimplemented until explicit approval.
-
-## Conclusion
-
-V1 meets the isolation and baseline authorization goals for a manual education/planning product. Production go-live should complete the manual RLS dual-user verification and deploy via a dedicated Vercel project with EdgeBook-only secrets.
+1. Re-apply automation migration if Supabase MCP timed out during this run.
+2. Two-user RLS runtime probe for `strategies` / `strategy_signals`.
+3. Rotate any demo keys that were pasted into chat or logs.
+4. Confirm worker host egress is limited to demo BloFin + EdgeBook Supabase.
+5. Production Vercel project still needs owner linking if not already created.

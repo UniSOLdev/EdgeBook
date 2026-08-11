@@ -10,7 +10,12 @@ const PROTECTED_PREFIXES = [
   "/learn",
   "/settings",
   "/onboarding",
+  "/strategies",
+  "/bots",
+  "/reset-password",
 ];
+
+const AUTH_PAGES = ["/sign-in", "/sign-up", "/forgot-password"];
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
@@ -47,6 +52,14 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/sign-in";
     url.searchParams.set("next", path);
+    return NextResponse.redirect(url);
+  }
+
+  // Authenticated users leaving auth pages → app
+  if (user && AUTH_PAGES.includes(path)) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/dashboard";
+    url.search = "";
     return NextResponse.redirect(url);
   }
 

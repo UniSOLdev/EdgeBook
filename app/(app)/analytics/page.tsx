@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { summarizeTrades } from "@/lib/analytics/metrics";
+import { summarizeTrades, withAutomationSignalStats } from "@/lib/analytics/metrics";
 
 export default async function AnalyticsPage() {
   const supabase = await createClient();
@@ -14,30 +14,61 @@ export default async function AnalyticsPage() {
     .in("status", ["closed", "paper"]);
 
   const planIds = [...new Set((entries ?? []).map((e) => e.trade_plan_id))];
-  const { data: plans } = planIds.length
-    ? await supabase
-        .from("trade_plans")
-        .select("id, asset_class, timeframe, leverage, thesis")
-        .in("id", planIds)
-    : { data: [] as Array<{ id: string; asset_class: string; timeframe: string | null; leverage: number | null; thesis: string | null }> };
+  const [{ data: plans }, { count: blockedCount }] = await Promise.all([
+    planIds.length
+      ? supabase
+          .from("trade_plans")
+          .select("id, asset_class, timeframe, leverage, thesis, symbol, side, plan_snapshot")
+          .in("id", planIds)
+      : Promise.resolve({
+          data: [] as Array<{
+            id: string;
+            asset_class: string;
+            timeframe: string | null;
+            leverage: number | null;
+            thesis: string | null;
+            symbol: string;
+            side: string;
+            plan_snapshot: Record<string, unknown> | null;
+          }>,
+        }),
+    supabase
+      .from("strategy_signals")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user!.id)
+      .eq("status", "blocked"),
+  ]);
 
   const planMap = new Map((plans ?? []).map((p) => [p.id, p]));
-  const summary = summarizeTrades(
-    (entries ?? [])
-      .filter((e) => e.realized_pnl != null)
-      .map((e) => {
-        const plan = planMap.get(e.trade_plan_id);
-        return {
-          pnl: e.realized_pnl as number,
-          rMultiple: e.r_multiple,
-          rulesFollowed: e.rules_followed,
-          mistake: e.mistakes,
-          assetClass: plan?.asset_class,
-          timeframe: plan?.timeframe,
-          leverage: plan?.leverage,
-          setup: plan?.thesis?.slice(0, 40) || "unspecified",
-        };
-      }),
+  const summary = withAutomationSignalStats(
+    summarizeTrades(
+      (entries ?? [])
+        .filter((e) => e.realized_pnl != null)
+        .map((e) => {
+          const plan = planMap.get(e.trade_plan_id);
+          const snap = plan?.plan_snapshot as
+            | { signal?: { setupType?: string }; configSnapshot?: { name?: string } }
+            | null
+            | undefined;
+          const autoSetup = snap?.signal?.setupType;
+          const strategyName = snap?.configSnapshot?.name;
+          return {
+            pnl: e.realized_pnl as number,
+            rMultiple: e.r_multiple,
+            rulesFollowed: e.rules_followed,
+            mistake: e.mistakes,
+            assetClass: plan?.asset_class,
+            timeframe: plan?.timeframe,
+            leverage: plan?.leverage,
+            setup: autoSetup || plan?.thesis?.slice(0, 40) || "unspecified",
+            strategyName: strategyName || (plan?.thesis?.startsWith("[AUTO") ? "automated" : "manual"),
+            symbol: plan?.symbol,
+            side: plan?.side,
+            automated: Boolean(autoSetup || plan?.thesis?.startsWith("[AUTO")),
+          };
+        }),
+    ),
+    blockedCount ?? 0,
   );
 
   return (
@@ -64,11 +95,16 @@ export default async function AnalyticsPage() {
         <Stat label="Avg R-multiple" value={summary.averageRMultiple ? Number(summary.averageRMultiple).toFixed(2) : "N/A"} />
         <Stat label="Max drawdown" value={Number(summary.maxDrawdown).toFixed(2)} />
         <Stat label="Rules followed" value={summary.ruleFollowingPct ? `${Number(summary.ruleFollowingPct).toFixed(1)}%` : "N/A"} />
+        <Stat label="Automated trades" value={String(summary.automatedCount)} />
+        <Stat label="Blocked signals" value={String(summary.blockedSignals)} />
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Breakdown title="By asset" data={summary.byAsset} />
         <Breakdown title="By setup" data={summary.bySetup} />
+        <Breakdown title="By strategy" data={summary.byStrategy} />
+        <Breakdown title="By symbol" data={summary.bySymbol} />
+        <Breakdown title="By side" data={summary.bySide} />
         <Breakdown title="By timeframe" data={summary.byTimeframe} />
         <Breakdown title="By leverage range" data={summary.byLeverageRange} />
       </div>

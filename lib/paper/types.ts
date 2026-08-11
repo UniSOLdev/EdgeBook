@@ -1,9 +1,15 @@
 /**
- * Future paper-trading adapter interfaces.
- * V1 does NOT connect to any broker or exchange.
+ * Paper-trading adapter interfaces (extended, not replaced).
+ *
+ * Automation execution lives in `lib/providers/execution.ts` (DRY_RUN / PAPER / BLOFIN_DEMO).
+ * These types remain the planning-era paper stubs and shared quote shape.
+ * Do not add LIVE venues here.
  */
 
 export type PaperVenue = "blofin_demo" | "alpaca_paper" | "generic";
+
+/** @see lib/providers/execution.ts — preferred for strategy automation */
+export type AutomationExecutionMode = "DRY_RUN" | "PAPER" | "BLOFIN_DEMO";
 
 export interface PaperAccountBalance {
   currency: string;

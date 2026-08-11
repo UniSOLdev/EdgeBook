@@ -10,8 +10,17 @@ export default async function AuthenticatedLayout({
 }) {
   if (!hasSupabasePublicEnv()) {
     return (
-      <div className="mx-auto max-w-lg px-4 py-16 text-sm text-slate">
-        Configure EdgeBook Supabase env vars to use the app. See .env.example.
+      <div className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center px-4 py-16">
+        <div className="eb-panel rounded-xl p-6">
+          <h1 className="font-display text-2xl font-semibold text-ink">Connect EdgeBook Supabase</h1>
+          <p className="mt-2 text-sm leading-relaxed text-slate">
+            This deployment is missing <code className="text-sea">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
+            <code className="text-sea">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> (EdgeBook project only — never
+            LINKR). Add them in the Vercel project settings, set{" "}
+            <code className="text-sea">NEXT_PUBLIC_SITE_URL</code> to this domain, then redeploy.
+          </p>
+          <p className="mt-3 text-xs text-slate">See <code>.env.example</code> for the full list.</p>
+        </div>
       </div>
     );
   }

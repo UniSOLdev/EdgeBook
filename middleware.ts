@@ -14,6 +14,12 @@ export const config = {
     "/learn/:path*",
     "/settings/:path*",
     "/onboarding/:path*",
+    "/strategies/:path*",
+    "/bots/:path*",
+    "/reset-password",
+    "/sign-in",
+    "/sign-up",
+    "/forgot-password",
     "/auth/callback",
   ],
 };

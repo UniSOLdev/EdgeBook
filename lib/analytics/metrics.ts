@@ -12,6 +12,10 @@ export interface ClosedTradeStat {
   actualRisk?: string | number | null;
   rulesFollowed?: boolean | null;
   mistake?: string | null;
+  strategyName?: string | null;
+  symbol?: string | null;
+  side?: string | null;
+  automated?: boolean | null;
 }
 
 export interface AnalyticsSummary {
@@ -29,6 +33,11 @@ export interface AnalyticsSummary {
   bySetup: Record<string, { count: number; pnl: string }>;
   byTimeframe: Record<string, { count: number; pnl: string }>;
   byLeverageRange: Record<string, { count: number; pnl: string }>;
+  byStrategy: Record<string, { count: number; pnl: string }>;
+  bySymbol: Record<string, { count: number; pnl: string }>;
+  bySide: Record<string, { count: number; pnl: string }>;
+  automatedCount: number;
+  blockedSignals: number;
   commonMistakes: Array<{ mistake: string; count: number }>;
   caveat: string | null;
 }
@@ -118,7 +127,11 @@ export function summarizeTrades(trades: ClosedTradeStat[]): AnalyticsSummary {
   const bySetupD: Record<string, { count: number; pnl: Decimal }> = {};
   const byTfD: Record<string, { count: number; pnl: Decimal }> = {};
   const byLevD: Record<string, { count: number; pnl: Decimal }> = {};
+  const byStrategyD: Record<string, { count: number; pnl: Decimal }> = {};
+  const bySymbolD: Record<string, { count: number; pnl: Decimal }> = {};
+  const bySideD: Record<string, { count: number; pnl: Decimal }> = {};
   const mistakes = new Map<string, number>();
+  let automatedCount = 0;
 
   for (const t of trades) {
     const pnl = D(t.pnl);
@@ -126,6 +139,10 @@ export function summarizeTrades(trades: ClosedTradeStat[]): AnalyticsSummary {
     bump(bySetupD, t.setup || "unspecified", pnl);
     bump(byTfD, t.timeframe || "unspecified", pnl);
     bump(byLevD, leverageBucket(t.leverage), pnl);
+    bump(byStrategyD, t.strategyName || "manual", pnl);
+    bump(bySymbolD, t.symbol || "unknown", pnl);
+    bump(bySideD, t.side || "unspecified", pnl);
+    if (t.automated) automatedCount += 1;
     if (t.mistake && t.mistake.trim()) {
       const key = t.mistake.trim();
       mistakes.set(key, (mistakes.get(key) ?? 0) + 1);
@@ -152,9 +169,22 @@ export function summarizeTrades(trades: ClosedTradeStat[]): AnalyticsSummary {
     bySetup: freeze(bySetupD),
     byTimeframe: freeze(byTfD),
     byLeverageRange: freeze(byLevD),
+    byStrategy: freeze(byStrategyD),
+    bySymbol: freeze(bySymbolD),
+    bySide: freeze(bySideD),
+    automatedCount,
+    blockedSignals: 0,
     commonMistakes,
     caveat: smallSample
       ? "Small sample — treat statistics cautiously. Patterns may not be meaningful yet."
       : null,
   };
+}
+
+/** Overlay blocked/skipped automation signal counts without inflating win rate. */
+export function withAutomationSignalStats(
+  summary: AnalyticsSummary,
+  blockedSignals: number,
+): AnalyticsSummary {
+  return { ...summary, blockedSignals };
 }

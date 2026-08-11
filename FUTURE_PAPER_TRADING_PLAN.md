@@ -1,38 +1,53 @@
 # Future Paper Trading Plan
 
-V1 ships **interfaces only**. No broker or exchange connections are active.
+Manual V1 shipped adapter **interfaces**. Strategy automation now implements three execution modes on top of those boundaries:
 
-## Adapter interfaces
+| Mode | Behavior |
+|------|----------|
+| `DRY_RUN` | Signals only — no simulated or exchange order |
+| `PAPER` | EdgeBook-internal simulation (`PaperExecutionProvider`) |
+| `BLOFIN_DEMO` | Official BloFin **demo** API only |
 
-Implemented stubs in `lib/paper/types.ts`:
+There is **no LIVE mode**. Production BloFin hosts are rejected in code.
+
+## Existing interfaces (kept)
+
+`lib/paper/types.ts`:
 
 - `PaperTradingAdapter` — balance, place/cancel paper orders
 - `MarketDataProvider` — quotes
-- `UnimplementedPaperAdapter` — throws until approved
+- `UnimplementedPaperAdapter` — legacy stub
+
+## New provider layer (extends, does not replace)
+
+- `lib/providers/market-data.ts` — `MarketDataProviderV2`
+- `lib/providers/execution.ts` — `ExecutionProvider`
+- `lib/providers/paper-execution.ts` — internal PAPER simulator
+- `lib/providers/dry-run-execution.ts` — DRY_RUN no-op
+- `lib/providers/blofin/*` — DEMO market + execution adapters
 
 ## Candidate venues (later)
 
 | Venue | Use | Notes |
 |-------|-----|-------|
-| BloFin demo | Crypto perps paper | Isolate credentials; never withdrawal-capable keys |
-| Alpaca paper | US equities paper | OAuth/app keys in server env only |
-| Generic market data | Pricing for planning | Separate from execution adapter |
+| BloFin demo | Crypto perps automation | **Implemented for DEMO only** |
+| Alpaca paper | US equities paper | Not started; same safety rules |
+| Generic market data | Pricing for planning | Optional |
 
 ## Integration rules
 
-1. Complete and approve manual V1 (this release) first.
-2. Store credentials only in server env; never `NEXT_PUBLIC_`.
-3. Never accept withdrawal-capable or live-trading master keys.
-4. Map fills back into `trade_executions` + journal without mutating `plan_snapshot`.
-5. Keep venue SDK code behind adapter boundaries under `lib/paper/<venue>/`.
-6. Label every synced position as **paper** in UI and DB (`is_paper` / status).
-7. Rate-limit venue API calls; circuit-break on repeated errors.
-8. Do not auto-trade, copy signals, or place autonomous orders.
+1. Credentials only in server env (`BLOFIN_DEMO_*`); never `NEXT_PUBLIC_`.
+2. Never accept withdrawal-capable or live-trading master keys.
+3. Map fills into `automation_*` + journal bridge without rewriting historical config snapshots.
+4. Keep venue SDK code behind adapter boundaries.
+5. Label paper/demo clearly in UI and DB.
+6. Rate-limit venue API calls; fail closed on repeated errors / stale data.
+7. No autonomous **live** trading, copy trading, or production endpoints.
+8. Background monitoring requires `npm run worker:strategy` (or equivalent durable host) — not a browser tab / Vercel serverless WS.
 
-## Suggested rollout order
+## Suggested remaining rollout
 
-1. Read-only market data provider (optional aids to planning)
-2. Paper account balance sync
-3. Manual “submit paper order” from an approved plan (explicit user click)
-4. Fill reconciliation + journal helpers
-5. Venue-specific liquidation formulas (replace generic estimates where known)
+1. Optional private WebSocket candle stream in the worker (REST polling works today)
+2. Fill reconciliation loop + partial fills
+3. Break-even / trailing stop (post-V1 automation)
+4. Multi-user encrypted credential vault (replace single-owner env limitation)

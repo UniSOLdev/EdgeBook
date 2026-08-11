@@ -1,62 +1,80 @@
 # EdgeBook Test Report
 
-**Date:** 2026-08-03  
-**Branch:** `cursor/edgebook-v1-foundation-99b2`
+**Date:** 2026-08-10  
+**Branch:** `cursor/edgebook-strategy-automation-99b2`
 
 ## Commands run
 
 | Check | Result |
 |-------|--------|
-| `npm test` (Vitest) | Pass — 29 tests / 4 files |
+| `npm test` (Vitest) | Pass — 52 tests / 6 files |
 | `npm run typecheck` | Pass |
-| `npm run lint` | Pass (unused-import warnings fixed) |
-| `npm run build` | Pass — Next.js 15.5.22 |
+| `npm run lint` | Pass |
+| `npm run build` | Pass — includes `/dashboard`, auth, `/forgot-password`, `/reset-password`, strategies/bots |
 
-## Automated coverage
+## Auth / onboarding (this polish pass)
 
-### Risk math (`lib/risk/calculate.test.ts`)
+Implemented and wired:
 
-- Worked example: balance $294.54, short 73.46 / stop 74.60 / target 71.20, margin $45, 10× → **$450 notional**
-- Long/short P&L geometry and invalid stops
-- Leverage/margin derivation; sizing from account-risk %
-- Fees, funding, break-even, multi-target R:R
-- R-multiple and max drawdown
-- Edge cases: zero/negative, missing size, high-precision, leverage ceiling, approximate liquidation labeling
+- Signup with email-confirm path (`needsConfirmation` messaging)
+- Duplicate-account messaging (empty identities / already registered)
+- Sign-in → onboarding redirect when incomplete
+- Auth callback exchanges code, routes to onboarding or dashboard / reset-password
+- Password reset request + update password pages
+- Middleware protects strategies/bots + auth-page bounce when already signed in
+- Multi-step onboarding (equity, currency, risk, leverage, daily loss, experience, disclosure)
+- Account upsert on re-onboarding
 
-### Decision engine (`lib/decision/engine.test.ts`)
+## Dashboard command center
 
-- Block ready without stop
-- Block above hard max risk (worked example ~2.37% > 2%)
-- Cross-margin + missing thesis warnings
-- Daily loss limit block
-- Explanations avoid certainty/guarantee language
+- KPI strip, active setups, bot health, recent trades, performance snapshot, edge insights
+- Dark institutional shell; green/red only for P&L / side semantics
+- Soft-fails when automation tables not yet migrated
 
-### Analytics (`lib/analytics/metrics.test.ts`)
+## Automated coverage (retained)
 
-- Win rate, profit factor, drawdown, rule-following %, mistake aggregation, small-sample caveat
+- Risk / decision / analytics / strategy engine / LIVE rejection / RLS assumptions
 
-### Authorization assumptions (`lib/security/rls-assumptions.test.ts`)
+## Deploy verification
 
-- Migration enables RLS on all user-owned tables
-- Policies reference `auth.uid()`
-- No UPDATE/DELETE policies on `audit_events`
-- Private `trade-screenshots` bucket
+- Vercel project: `edge-book` (`prj_eGBq253wOgq2WGAFfHCvmihctqyU`)
+- Latest polish deploy: `dpl_7L7KFhFzcXzH3GQ7JSqWLisQgMom` (READY)
+- Preview: `https://edge-book-io4kxo6zw-unisoldevs-projects.vercel.app`
+- Branch alias: `edge-book-git-cursor-edgebook-strate-2811e3-unisoldevs-projects.vercel.app`
+- Production domain: `edge-book-three.vercel.app` (still on older main until promote)
 
-## Not automated yet (manual)
+### Preview UI checks (share-bypass browser)
 
-- Live dual-user RLS probe against EdgeBook Supabase
-- End-to-end signup → onboarding → plan → journal → analytics in browser
-- Screenshot upload against Storage with signed URL fetch
-- Vercel preview smoke test after project creation
+| Route | Result |
+|-------|--------|
+| `/` landing | Pass — dark UI, Plan/Risk/Automate/Journal/Learn/Improve, accurate CTA copy |
+| `/sign-up` | Pass |
+| `/sign-in` + Forgot password link | Pass |
+| `/forgot-password` | Pass |
+| `/dashboard` unauthenticated | Shows “missing Supabase env” — **Vercel project lacks EdgeBook Supabase env vars** |
 
-## Fixed human-readable fixture
+### Blocker for full live auth E2E
 
-```
-Account balance: $294.54
-Short entry: $73.46
-Stop: $74.60
-Target: $71.20
-Margin: $45
-Leverage: 10x
-→ Notional ≈ $450 (distinct from margin)
-```
+Owner must set on Vercel `edge-book` (EdgeBook Supabase only):
+
+- `NEXT_PUBLIC_SUPABASE_URL=https://xpwwxzqcpsytdwhfzspv.supabase.co`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY=…`
+- `NEXT_PUBLIC_SITE_URL=https://edge-book-three.vercel.app` (or preview URL)
+- Optional: `SUPABASE_SERVICE_ROLE_KEY` (server-only)
+
+Also add Auth redirect URLs in Supabase for `/auth/callback`.
+
+After env is set and redeployed:
+
+1. Sign up → confirm email (if enabled) → onboarding → dashboard
+2. Sign out → `/dashboard` redirects to sign-in
+3. Failed login / duplicate signup messaging
+4. Forgot password → `/reset-password`
+5. Dashboard command center panels render
+
+## Known limitations
+
+- Automation schema must be applied on EdgeBook Supabase if not already
+- Worker still required for live strategy state (`npm run worker:strategy`)
+- BloFin DEMO credentials env-only (single-owner DEV)
+- Full dual-user RLS runtime probe still manual

@@ -2,8 +2,8 @@
 
 **Plan the trade. Know the risk. Learn from every move.**
 
-EdgeBook is a trading education, planning, risk-management, journaling, and (future) paper-execution platform.  
-V1 is **manual only** — no live brokerage, no order placement, no profit guarantees.
+EdgeBook is a trading education, planning, risk-management, journaling, and strategy-automation platform.  
+Automation supports **DRY_RUN**, **PAPER**, and **BloFin DEMO only** — never live-money execution.
 
 This repository is an isolated product. It does **not** modify LINKR, PBPP, or any sibling UniSOLdev apps.
 
@@ -11,21 +11,9 @@ This repository is an isolated product. It does **not** modify LINKR, PBPP, or a
 
 - Next.js App Router + TypeScript (strict)
 - Supabase Auth + Postgres + Storage (dedicated **EdgeBook** project)
-- Tailwind CSS
-- Zod validation
-- `decimal.js` for risk math
-- Vitest
-
-## Planning docs
-
-1. `EDGEBOOK_ARCHITECTURE.md`
-2. `EDGEBOOK_REUSE_PLAN.md` (includes LINKR GitHub unavailability)
-3. `EDGEBOOK_DATABASE_PLAN.md`
-4. `EDGEBOOK_IMPLEMENTATION_PLAN.md`
-5. `EDGEBOOK_RISK_MATH_SPEC.md`
-6. `EDGEBOOK_SECURITY_PLAN.md`
-
-Also: `SECURITY_REVIEW.md`, `TEST_REPORT.md`, `FUTURE_PAPER_TRADING_PLAN.md`.
+- Dark institutional UI (IBM Plex / Newsreader)
+- Zod validation · `decimal.js` risk math · Vitest
+- Local strategy worker (`tsx`)
 
 ## Local setup
 
@@ -33,56 +21,83 @@ Also: `SECURITY_REVIEW.md`, `TEST_REPORT.md`, `FUTURE_PAPER_TRADING_PLAN.md`.
 npm install
 cp .env.example .env.local
 # Fill EdgeBook Supabase URL + anon/publishable key (never LINKR keys)
+# Set NEXT_PUBLIC_SITE_URL for auth redirects
 npm run dev
 ```
-
-Scripts:
 
 | Command | Purpose |
 |---------|---------|
 | `npm run dev` | Local app |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | Vitest (risk, decision, analytics, RLS assumptions) |
+| `npm test` | Vitest |
 | `npm run build` | Production build |
+| `npm run worker:strategy` | Long-running strategy monitor |
 
-## Supabase setup (EdgeBook only)
+## Auth flow
 
-1. Create a **new** Supabase project named `EdgeBook` (already provisioned for this effort: ref `xpwwxzqcpsytdwhfzspv`).
-2. **Do not** use or migrate against LINKR (`quyjxnnvfkilukwmdrcd`).
-3. Apply migrations from `supabase/migrations/` via Supabase SQL editor, CLI, or MCP `apply_migration` targeting the EdgeBook project only.
-4. Enable Email auth in Supabase Auth settings.
-5. Set site URL / redirect URLs to your local or Vercel URL (`/auth/callback`).
-6. Confirm Storage bucket `trade-screenshots` is **private**.
+1. **Sign up** → Supabase email confirmation (if enabled) → `/auth/callback` → `/onboarding`
+2. **Sign in** → incomplete onboarding → `/onboarding`, else `/dashboard`
+3. **Forgot password** → email link → `/auth/callback?next=/reset-password` → set password
+4. Protected routes (dashboard, plan, strategies, bots, journal, …) require session
+5. Sign out from shell / settings
 
-Seed notes: `supabase/seed.sql` (no LINKR data).
+Configure Supabase Auth redirect URLs to include:
 
-## Vercel deployment (new project)
+- `http://localhost:3000/auth/callback`
+- `https://<your-vercel-domain>/auth/callback`
 
-1. In Vercel, **Import** `UniSOLdev/EdgeBook` as a **new** project named `edgebook` (do not reuse the `linkr` project).
-2. Framework: Next.js (auto-detect).
-3. Environment variables (EdgeBook project only):
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` (or publishable key)
-   - `SUPABASE_SERVICE_ROLE_KEY` (server-only; optional for V1 user-scoped flows)
-   - `NEXT_PUBLIC_SITE_URL` = your Vercel URL
-4. Deploy preview, then production after manual verification.
+## Onboarding
 
-## Product surface (V1)
+Collects: display name, experience, currency, equity, default risk %, hard max risk %, max leverage, daily loss limit %, educational acknowledgement.
 
-- Auth + onboarding (balance, currency, 1% / 2% risk defaults, leverage, daily loss, disclosure)
-- Trade planner with decimal-safe risk metrics + decision engine
-- Journal with plan snapshots + audit events
-- Analytics with small-sample caveats
-- Learn topics (education ≠ advice)
-- Private screenshot upload + manual confirmation
+## Dashboard
+
+Trading command center with KPI strip, active setups, bot health, recent trades, performance snapshot, and deterministic edge insights (no predictive AI claims).
+
+## Strategy automation
+
+See `EDGEBOOK_AUTOMATION_ARCHITECTURE.md` and `BLOFIN_DEMO_INTEGRATION_PLAN.md`.
+
+```bash
+# After enabling a strategy in the UI:
+STRATEGY_USER_ID=<uuid> npm run worker:strategy
+```
+
+BloFin DEMO env (server-only):
+
+```
+BLOFIN_DEMO_BASE_URL=https://demo-trading-openapi.blofin.com
+BLOFIN_DEMO_API_KEY=
+BLOFIN_DEMO_API_SECRET=
+BLOFIN_DEMO_API_PASSPHRASE=
+```
+
+Production `openapi.blofin.com` is **rejected in code**.
+
+## Supabase (EdgeBook only)
+
+- Project ref `xpwwxzqcpsytdwhfzspv`
+- Never LINKR `quyjxnnvfkilukwmdrcd`
+- Apply migrations in `supabase/migrations/` (V1 + automation)
+
+## Vercel
+
+Project name: `edge-book` (do not reuse `linkr`).
+
+Required env (EdgeBook Supabase `xpwwxzqcpsytdwhfzspv` only):
+
+```
+NEXT_PUBLIC_SUPABASE_URL=https://xpwwxzqcpsytdwhfzspv.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<edgebook anon or publishable key>
+NEXT_PUBLIC_SITE_URL=https://edge-book-three.vercel.app
+SUPABASE_SERVICE_ROLE_KEY=<optional server-only>
+```
+
+Without these, marketing/auth pages render but the app shell shows a configuration prompt (auth E2E cannot complete).
 
 ## Isolation rules
 
-- No LINKR branding, CRM, workplace, customer data, or secrets
-- No writes to LINKR/PBPP Supabase or Vercel projects
-- No broker API credentials in V1
-
-## License / disclaimer
-
-Educational software. Not investment advice. Markets involve risk of loss.
+- Never point env vars at LINKR Supabase
+- Never commit real secrets
+- Never add LIVE trading modes
